@@ -213,7 +213,16 @@ finally {
   await writeFile(path.join(output, "results.json"), JSON.stringify({ project, results }, null, 2));
   try { await writeFile(path.join(output, "containers.log"), await command(["docker", ...compose, "logs", "--no-color"], true)); } catch (error) { console.error(error); }
   if (process.argv.includes("--keep")) console.log(`Keeping test stack. Cleanup: docker ${compose.join(" ")} down --volumes --remove-orphans`);
-  else try { await command(["docker", ...compose, "down", "--volumes", "--remove-orphans"], true); } catch (error) { console.error(error); process.exitCode = 1; }
+  else {
+    console.log("[E2E] Removing isolated test containers and volumes.");
+    const cleanup = Bun.spawnSync(["docker", ...compose, "down", "--timeout", "10", "--volumes", "--remove-orphans"], {
+      cwd: root, stdin: "ignore", stdout: "inherit", stderr: "inherit", timeout: 60_000, killSignal: "SIGKILL",
+    });
+    if (cleanup.exitCode !== 0) {
+      console.error(`Container cleanup failed (${cleanup.exitCode}).`);
+      process.exitCode = 1;
+    }
+  }
 }
 
 // All results and container cleanup have been awaited. Playwright's driver may
