@@ -209,8 +209,13 @@ try {
   console.log(`\n${results.length} container E2E checks passed.`);
 } catch (error) { console.error(error); process.exitCode = 1; }
 finally {
+  console.log("[E2E] Saving results and collecting container logs.");
   await writeFile(path.join(output, "results.json"), JSON.stringify({ project, results }, null, 2));
   try { await writeFile(path.join(output, "containers.log"), await command(["docker", ...compose, "logs", "--no-color"], true)); } catch (error) { console.error(error); }
   if (process.argv.includes("--keep")) console.log(`Keeping test stack. Cleanup: docker ${compose.join(" ")} down --volumes --remove-orphans`);
   else try { await command(["docker", ...compose, "down", "--volumes", "--remove-orphans"], true); } catch (error) { console.error(error); process.exitCode = 1; }
 }
+
+// All results and container cleanup have been awaited. Playwright's driver may
+// retain handles under Bun, so explicitly terminate this standalone test CLI.
+process.exit(process.exitCode ?? 0);
